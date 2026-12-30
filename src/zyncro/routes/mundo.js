@@ -141,7 +141,9 @@ router.get(
   '/me',
   asyncHandler(async (req, res) => {
     const { rows } = await query(`SELECT * FROM ${T.mundo_avatar} WHERE user_id = $1`, [req.user.id]);
-    res.json({ avatar: serialize(rows[0]) });
+    // `exists` = ya guardó su personaje (hay fila). El front lo usa para mandar
+    // directo al mundo sin pasar por el creador.
+    res.json({ avatar: serialize(rows[0]), exists: Boolean(rows[0]) });
   }),
 );
 
