@@ -1,0 +1,33 @@
+{
+  "name": "ourtasks-backend",
+  "version": "0.1.0",
+  "description": "Backend standalone del gestor de tareas (ambiente independiente)",
+  "main": "src/index.js",
+  "scripts": {
+    "start": "node src/index.js",
+    "dev": "node --watch src/index.js",
+    "migrate": "node src/zyncro/scripts/migrate.js",
+    "migrate:up": "node src/zyncro/scripts/migrate.js up",
+    "migrate:down": "node src/zyncro/scripts/migrate.js down",
+    "migrate:status": "node src/zyncro/scripts/migrate.js status",
+    "seed:admin": "node src/zyncro/scripts/seed-admin.js",
+    "test": "node --test src/zyncro/tests/"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "dependencies": {
+    "bcryptjs": "^3.0.3",
+    "busboy": "^1.6.0",
+    "dotenv": "^16.6.1",
+    "express": "^4.22.2",
+    "node-cron": "^4.3.0",
+    "pg": "^8.22.0",
+    "ws": "^8.23.4"
+  },
+  "optionalDependencies": {
+    "@aws-sdk/client-s3": "^3.1118.0",
+    "@aws-sdk/lib-storage": "^3.1118.0",
+    "@aws-sdk/s3-request-presigner": "^3.1118.0"
+  }
+}
