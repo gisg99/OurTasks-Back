@@ -1,4 +1,4 @@
--- OurTasks — Casino: apuestas EN JUEGO (blackjack y, después, poker).
+-- KiwiTasks — Casino: apuestas EN JUEGO (blackjack y, después, poker).
 --
 -- Al apostar, las fichas salen de la billetera y queda una fila aquí; al pagar
 -- la mano, la fila se borra en la misma transacción que abona el premio. Así

@@ -1,4 +1,4 @@
--- OurTasks — Oficina Virtual: cara intercambiable del personaje.
+-- KiwiTasks — Oficina Virtual: cara intercambiable del personaje.
 --
 -- Los cuerpos (body_*) se rehicieron SIN cara dibujada, así que la cara ahora
 -- es una capa propia y seleccionable (face_*). Se guarda como clave de asset,

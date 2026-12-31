@@ -1,4 +1,4 @@
--- OurTasks — Oficina Virtual (Fase 1): apariencia del personaje por usuario y
+-- KiwiTasks — Oficina Virtual (Fase 1): apariencia del personaje por usuario y
 -- asignación de los 8 cubículos del mundo.
 --
 --   * mundo_avatar: una fila por usuario con las piezas elegidas (paper-doll).

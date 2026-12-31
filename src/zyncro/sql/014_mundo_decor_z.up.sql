@@ -1,4 +1,4 @@
--- OurTasks — Oficina Virtual: orden de capas manual para la decoración.
+-- KiwiTasks — Oficina Virtual: orden de capas manual para la decoración.
 --
 -- Hasta ahora el z-index se derivaba solo de `y` (profundidad). `z` permite al
 -- usuario fijar su propia jerarquía: el render usa z como capa principal e y

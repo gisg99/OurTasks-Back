@@ -1,4 +1,4 @@
--- OurTasks — Oficina Virtual (Fase: KiwiCoins). Monedas virtuales del casino.
+-- KiwiTasks — Oficina Virtual (Fase: KiwiCoins). Monedas virtuales del casino.
 --
 -- KiwiCoins son FICHAS DE DIVERSIÓN, sin valor real ni canje a dinero. Cada
 -- usuario tiene una billetera que empieza en 10000. Recarga diaria: si al entrar

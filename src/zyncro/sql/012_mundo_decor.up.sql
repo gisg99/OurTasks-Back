@@ -1,4 +1,4 @@
--- OurTasks — Oficina Virtual (Fase 3): decoración colocada en el mundo.
+-- KiwiTasks — Oficina Virtual (Fase 3): decoración colocada en el mundo.
 --
 -- Cada fila es un mueble/objeto puesto por un usuario en el piso del mundo, en
 -- coordenadas normalizadas (0..1) sobre el fondo. `decor_id` es la clave del

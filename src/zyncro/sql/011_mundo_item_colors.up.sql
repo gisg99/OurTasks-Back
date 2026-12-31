@@ -1,4 +1,4 @@
--- OurTasks — Oficina Virtual: color para ropa y zapatos.
+-- KiwiTasks — Oficina Virtual: color para ropa y zapatos.
 --
 -- Algunas prendas y tenis se dibujaron en GRIS y se pueden teñir al color que
 -- elija el usuario (igual que el cabello, que ya tenía hair_color). El front

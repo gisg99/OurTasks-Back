@@ -1,4 +1,4 @@
--- OurTasks — Oficina Virtual: librería de assets compartida.
+-- KiwiTasks — Oficina Virtual: librería de assets compartida.
 --
 -- Cada fila es un mueble (PNG) subido por un usuario y disponible para todos.
 -- Los bytes del PNG se guardan en la propia DB (bytea): pocos usuarios y

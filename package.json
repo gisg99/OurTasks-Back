@@ -1,5 +1,5 @@
 {
-  "name": "ourtasks-backend",
+  "name": "kiwitasks-backend",
   "version": "0.1.0",
   "description": "Backend standalone del gestor de tareas (ambiente independiente)",
   "main": "src/index.js",

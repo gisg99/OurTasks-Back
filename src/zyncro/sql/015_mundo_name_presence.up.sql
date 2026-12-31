@@ -1,4 +1,4 @@
--- OurTasks — Oficina Virtual: color del nombre + presencia persistida.
+-- KiwiTasks — Oficina Virtual: color del nombre + presencia persistida.
 --
 --   name_color  → color elegido para el tag del nombre del personaje.
 --   last_x/y/facing/last_seen → última posición y momento de conexión, para
