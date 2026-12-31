@@ -43,6 +43,9 @@ const TABLAS = [
   'mundo_cubiculos',
   'mundo_decor',
   'mundo_asset',
+  'mundo_wallet',
+  'mundo_ledger',
+  'mundo_apuestas',
   'migraciones',
 ];
 

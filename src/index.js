@@ -51,7 +51,20 @@ app.use((req, res) => {
 // http.Server explícito para poder colgar el WebSocket del mundo (Fase 2) en el
 // mismo puerto, compartiendo la cookie de sesión.
 const server = http.createServer(app);
-attachMundoSocket(server);
+const mundo = attachMundoSocket(server);
+
+// Apagado ordenado (Render manda SIGTERM al dormir o redesplegar): devuelve las
+// KiwiCoins de las manos en juego antes de salir.
+let closing = false;
+async function shutdown() {
+  if (closing) return;
+  closing = true;
+  setTimeout(() => process.exit(1), 8000).unref();
+  try { await mundo.shutdownGames(); } catch (err) { console.error('shutdown', err.message); }
+  process.exit(0);
+}
+process.on('SIGTERM', shutdown);
+process.on('SIGINT', shutdown);
 
 server.listen(PORT, () => {
   console.log(`Backend escuchando en http://localhost:${PORT}`);

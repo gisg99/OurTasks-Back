@@ -13,9 +13,19 @@ const { asyncHandler, badRequest, notFound } = require('../http/errors');
 const { validate } = require('../services/validation');
 const { RULES, serialize } = require('../services/mundo');
 const { UUID_RE } = require('../services/access');
+const { getBalance } = require('../services/wallet');
 const mundoSocket = require('../realtime/mundoSocket');
 
 const router = express.Router();
+
+// ── KiwiCoins: saldo de la billetera (con recarga diaria automática) ─────────
+router.get(
+  '/wallet',
+  asyncHandler(async (req, res) => {
+    const { balance, toppedUp, added } = await getBalance(req.user.id);
+    res.json({ balance, toppedUp, added });
+  }),
+);
 
 // ── Librería de assets (muebles PNG subidos, compartidos por todos) ──────────
 const ASSET_MAX_BYTES = 2 * 1024 * 1024; // 2 MB
