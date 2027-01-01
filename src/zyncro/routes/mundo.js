@@ -14,6 +14,7 @@ const { validate } = require('../services/validation');
 const { RULES, serialize } = require('../services/mundo');
 const { UUID_RE } = require('../services/access');
 const { getBalance } = require('../services/wallet');
+const { listMessages } = require('../services/mundoChat');
 const mundoSocket = require('../realtime/mundoSocket');
 
 const router = express.Router();
@@ -24,6 +25,16 @@ router.get(
   asyncHandler(async (req, res) => {
     const { balance, toppedUp, added } = await getBalance(req.user.id);
     res.json({ balance, toppedUp, added });
+  }),
+);
+
+// ── Chat: página de mensajes anteriores a `before` (los últimos llegan por WS) ─
+router.get(
+  '/chat',
+  asyncHandler(async (req, res) => {
+    const { before } = req.query;
+    if (before !== undefined && !/^\d{1,15}$/.test(before)) throw badRequest('Cursor inválido', { before: 'Debe ser un id de mensaje' });
+    res.json(await listMessages(before ?? null));
   }),
 );
 

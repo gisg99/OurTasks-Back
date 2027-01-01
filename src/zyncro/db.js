@@ -46,6 +46,7 @@ const TABLAS = [
   'mundo_wallet',
   'mundo_ledger',
   'mundo_apuestas',
+  'mundo_chat',
   'migraciones',
 ];
 

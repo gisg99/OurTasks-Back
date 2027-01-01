@@ -4,15 +4,16 @@
  * Se cuelga del mismo http.Server del backend, en la ruta /api/zyncro/mundo/ws.
  * El upgrade se autentica con la MISMA cookie de sesión del resto de la API
  * (reusa resolveSession), así que no hay tokens nuevos. La presencia (quién está
- * conectado, su posición y apariencia) vive en memoria; nada de esto se
- * persiste salvo la asignación de cubículo.
+ * conectado, su posición y apariencia) vive en memoria; el chat se guarda en BD
+ * (services/mundoChat.js) y aquí solo se mandan los últimos mensajes.
  *
  * Protocolo (JSON por mensaje):
  *   server→cliente:
- *     { type:'welcome', selfId, players:[player], messages:[chat] }
+ *     { type:'welcome', selfId, players:[player], messages:[chat], hasMore }
  *     { type:'join',  player }
  *     { type:'move',  id, x, y, facing }
  *     { type:'chat',  ...chat }
+ *     { type:'chatError' }            // no se pudo guardar mi mensaje
  *     { type:'leave', id }
  *   cliente→server:
  *     { type:'move', x, y, facing }   // destino normalizado 0..1
@@ -27,7 +28,7 @@
  *                   | { type:'pkAct', action:'fold'|'check'|'call'|'raise', to }
  *
  * player = { id, name, slot, appearance, x, y, facing }
- * chat   = { id, name, text, ts }
+ * chat   = { msgId, id, name, text, ts } (id = autor); uno solo para todas las salas
  */
 
 const crypto = require('crypto');
@@ -39,6 +40,7 @@ const { serialize } = require('../services/mundo');
 const { BlackjackTable } = require('../services/blackjack');
 const { PokerTable } = require('../services/poker');
 const casinoBank = require('../services/casinoBank');
+const { addMessage, listMessages } = require('../services/mundoChat');
 
 const WS_PATH = '/api/zyncro/mundo/ws';
 
@@ -98,7 +100,6 @@ const BOUNDS = ROOMS.oficina.bounds;
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 
 const CHAT_MAX = 300;
-const HISTORY = 50;
 
 // Acepta slugs de fábrica (desk_01) y UUIDs de assets subidos (con guiones).
 const DECOR_KEY = /^[a-z0-9][a-z0-9_-]{0,63}$/;
@@ -106,12 +107,20 @@ const MAX_DECOR_PER_USER = 16;
 
 // userId → { ws, player }. Una conexión por usuario (la nueva reemplaza a la vieja).
 const presence = new Map();
-// Historial de chat POR sala (cada sala tiene su propio hilo).
-const history = { oficina: [], casino: [] };
 // id → { id, userId, decorId, x, y, flipped }. Decoración colocada (espejo de BD).
 const decor = new Map();
 // id → { id, userId, label, heightFrac, width, height }. Librería de assets subidos.
 const assets = new Map();
+
+/** Últimos mensajes del chat; si la BD falla se entra al mundo sin historial. */
+async function recentChat(log) {
+  try {
+    return await listMessages();
+  } catch (err) {
+    log.error?.('mundo_chat_history', { message: err.message });
+    return { messages: [], hasMore: false };
+  }
+}
 
 function playersSnapshot(room) {
   return [...presence.values()].filter((e) => e.player.room === room).map((e) => e.player);
@@ -129,7 +138,7 @@ function broadcast(room, msg, exceptUserId) {
   }
 }
 
-/** Envía a TODOS sin importar la sala (para la librería de assets, que es global). */
+/** Envía a TODOS sin importar la sala (chat y librería de assets, que son globales). */
 function broadcastAll(msg) {
   const data = JSON.stringify(msg);
   for (const entry of presence.values()) {
@@ -388,8 +397,11 @@ function attachMundoSocket(server, { log = console } = {}) {
 
     // Fantasmas: usuarios offline, en su última posición (excluye a los online).
     // Solo viven en la oficina (es donde quedan sus últimas coordenadas).
-    const ghosts = player.room === 'oficina' ? await loadGhosts([...presence.keys()], log) : [];
-    // Al nuevo: su id, sala, jugadores de SU sala, fantasmas, chat de la sala,
+    const [ghosts, chat] = await Promise.all([
+      player.room === 'oficina' ? loadGhosts([...presence.keys()], log) : [],
+      recentChat(log),
+    ]);
+    // Al nuevo: su id, sala, jugadores de SU sala, fantasmas, últimos mensajes,
     // decoración (solo oficina) y la librería de assets (global).
     ws.send(JSON.stringify({
       type: 'welcome',
@@ -398,7 +410,7 @@ function attachMundoSocket(server, { log = console } = {}) {
       self: { x: player.x, y: player.y, facing: player.facing },
       players: playersSnapshot(player.room),
       ghosts,
-      messages: history[player.room],
+      ...chat,
       decor: player.room === 'oficina' ? [...decor.values()] : [],
       assets: [...assets.values()],
     }));
@@ -427,11 +439,13 @@ function attachMundoSocket(server, { log = console } = {}) {
         } else if (msg.type === 'chat') {
           const text = String(msg.text ?? '').trim().slice(0, CHAT_MAX);
           if (!text) return;
-          const chat = { id: user.id, name: entry.player.name, text, ts: Date.now() };
-          const hist = history[entry.player.room] || (history[entry.player.room] = []);
-          hist.push(chat);
-          if (hist.length > HISTORY) hist.shift();
-          broadcast(entry.player.room, { type: 'chat', ...chat });
+          try {
+            const chat = await addMessage({ id: user.id, name: entry.player.name }, text);
+            broadcastAll({ type: 'chat', ...chat });
+          } catch (err) {
+            sendTo(user.id, { type: 'chatError' });
+            throw err;
+          }
         } else if (msg.type === 'room') {
           // Cambio de sala (oficina ↔ casino): saca al jugador de su sala y lo
           // mete en la otra en el spawn de entrada, y le manda el estado nuevo.
@@ -450,7 +464,6 @@ function attachMundoSocket(server, { log = console } = {}) {
             self: { x: entry.player.x, y: entry.player.y, facing: entry.player.facing },
             players: playersSnapshot(target),
             ghosts,
-            messages: history[target] || [],
             decor: target === 'oficina' ? [...decor.values()] : [],
           }));
           if (target === 'casino') sendTables(user.id);
