@@ -58,11 +58,21 @@ test('RF-ATT-01/03/05: sube a proyecto y tarea, guarda metadatos y llave aleator
   const { rows: r2 } = await pool.query(`SELECT storage_key FROM ${T.adjuntos} WHERE id = $1`, [enTarea.body.attachment.id]);
   assert.match(r2[0].storage_key, new RegExp(`^zyncro/projects/${p.id}/tasks/${task.id}/`));
 
-  assert.equal((await c.get(`/projects/${p.id}/attachments`)).body.items.length, 1);
-  assert.equal((await c.get(`/tasks/${task.id}/attachments`)).body.items.length, 1);
+  // El proyecto lista también los de sus tareas, con la tarea indicada.
+  const delProyecto = (await c.get(`/projects/${p.id}/attachments`)).body.items;
+  assert.deepEqual(delProyecto.map((x) => [x.name, x.task?.ref ?? null]), [
+    ['notas.csv', task.ref],
+    ['Diseño final.png', null],
+  ]);
+  const deTarea = (await c.get(`/tasks/${task.id}/attachments`)).body.items;
+  assert.deepEqual(deTarea.map((x) => x.name), ['notas.csv'], 'la tarea solo lista los suyos');
 
   const acts = await c.get(`/tasks/${task.id}/activity`);
   assert.equal(acts.body.items[0].action, 'attachment.added');
+
+  await c.del(`/tasks/${task.id}`);
+  const trasBorrar = (await c.get(`/projects/${p.id}/attachments`)).body.items;
+  assert.deepEqual(trasBorrar.map((x) => x.name), ['Diseño final.png'], 'los de tareas eliminadas no salen');
 });
 
 test('CA-10: se rechaza un archivo de 26 MB o con tipo fuera de la lista blanca (validado por contenido)', async () => {

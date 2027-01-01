@@ -226,11 +226,30 @@ async function list(req, res, where, param) {
   res.json({ items: rows.map((r) => serialize(r, req.user)) });
 }
 
+// Del proyecto: los generales y los de sus tareas; estos traen `task` para
+// etiquetarlos. Los de tareas eliminadas no salen (vuelven si se restaura).
 projectAttachments.get(
   '/',
   asyncHandler(async (req, res) => {
     const project = await canAccessProject(req.user, req.params.id);
-    await list(req, res, 'a.project_id = $1', project.id);
+    const { rows } = await query(
+      `SELECT ${COLS}, t.number AS task_number, t.title AS task_title
+         FROM ${T.adjuntos} a
+         JOIN ${T.usuarios} u ON u.id = a.uploaded_by
+         LEFT JOIN ${T.tareas} t ON t.id = a.task_id
+        WHERE (a.project_id = $1 OR (t.project_id = $1 AND t.deleted_at IS NULL))
+          AND a.deleted_at IS NULL
+        ORDER BY a.created_at DESC`,
+      [project.id],
+    );
+    res.json({
+      items: rows.map((r) => ({
+        ...serialize(r, req.user),
+        task: r.task_id
+          ? { id: r.task_id, number: r.task_number, title: r.task_title, ref: `${project.key}-${r.task_number}` }
+          : null,
+      })),
+    });
   }),
 );
 projectAttachments.post(
