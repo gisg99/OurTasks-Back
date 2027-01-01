@@ -5,9 +5,10 @@
  *   signedUrl(key, { filename, inline, contentType }) → GET prefirmado 5 min
  *   remove(key)                         → DeleteObject
  *
- * Usa el bucket de SIIE (S3_BUCKET / AWS_REGION) bajo el prefijo `zyncro/`,
- * o ZYNCRO_S3_* si se definen. Credenciales: cadena por defecto del SDK (rol
- * de la instancia en Elastic Beanstalk; AWS_ACCESS_KEY_ID/… en local).
+ * KiwiTasks usa Supabase Storage por su protocolo compatible con S3:
+ * ZYNCRO_S3_ENDPOINT, _REGION, _BUCKET, _ACCESS_KEY_ID y _SECRET_ACCESS_KEY.
+ * Sin ZYNCRO_S3_ENDPOINT apunta a S3 de AWS (credenciales: las mismas
+ * variables o, si faltan, la cadena por defecto del SDK).
  *
  * ZYNCRO_STORAGE=memory usa un almacén en memoria (tests; nunca en producción).
  */
@@ -18,6 +19,9 @@ function config() {
   return {
     bucket: process.env.ZYNCRO_S3_BUCKET || process.env.S3_BUCKET || '',
     region: process.env.ZYNCRO_S3_REGION || process.env.AWS_REGION || process.env.S3_REGION || 'us-east-1',
+    endpoint: process.env.ZYNCRO_S3_ENDPOINT || '',
+    accessKeyId: process.env.ZYNCRO_S3_ACCESS_KEY_ID || '',
+    secretAccessKey: process.env.ZYNCRO_S3_SECRET_ACCESS_KEY || '',
     prefix: (process.env.ZYNCRO_S3_PREFIX || 'zyncro/').replace(/^\/+/, '').replace(/\/?$/, '/'),
   };
 }
@@ -28,19 +32,39 @@ function contentDisposition(filename, inline) {
   return `${inline ? 'inline' : 'attachment'}; filename="${ascii}"; filename*=UTF-8''${encodeURIComponent(filename)}`;
 }
 
+function clientOptions() {
+  const { region, endpoint, accessKeyId, secretAccessKey } = config();
+  const options = { region };
+  if (accessKeyId && secretAccessKey) options.credentials = { accessKeyId, secretAccessKey };
+  if (endpoint) {
+    options.endpoint = endpoint;
+    // El bucket va en la ruta, no como subdominio.
+    options.forcePathStyle = true;
+    // Los checksums CRC que el SDK agrega por defecto son propios de AWS; otros
+    // proveedores no garantizan soportarlos.
+    options.requestChecksumCalculation = 'WHEN_REQUIRED';
+    options.responseChecksumValidation = 'WHEN_REQUIRED';
+  }
+  return options;
+}
+
 function s3Storage() {
   const { S3Client, GetObjectCommand, DeleteObjectCommand } = require('@aws-sdk/client-s3');
   const { Upload } = require('@aws-sdk/lib-storage');
   const { getSignedUrl } = require('@aws-sdk/s3-request-presigner');
   let client;
   const s3 = () => {
-    client ||= new S3Client({ region: config().region });
+    client ||= new S3Client(clientOptions());
     return client;
   };
 
   return {
     kind: 's3',
-    isConfigured: () => Boolean(config().bucket),
+    isConfigured: () => {
+      const { bucket, endpoint, accessKeyId, secretAccessKey } = config();
+      // Con endpoint propio no hay rol de instancia: las llaves son obligatorias.
+      return Boolean(bucket && (!endpoint || (accessKeyId && secretAccessKey)));
+    },
     prefix: () => config().prefix,
     async upload({ key, body, contentType }) {
       const upload = new Upload({
